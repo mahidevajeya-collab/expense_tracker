@@ -1,0 +1,1589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+    <title>Expense Tracker</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif']
+                    }
+                }
+            }
+        };
+    </script>
+
+    <style>
+        :root {
+            --mx: 50%;
+            --my: 50%;
+            --scroll: 0;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            min-height: 100vh;
+            overflow-x: hidden;
+            color: #f8fafc;
+            background:
+                radial-gradient(
+                    900px circle at var(--mx) var(--my),
+                    rgba(99, 102, 241, .10),
+                    transparent 45%
+                ),
+                radial-gradient(
+                    700px circle at 10% 0%,
+                    rgba(124, 58, 237, .18),
+                    transparent 55%
+                ),
+                radial-gradient(
+                    800px circle at 95% 10%,
+                    rgba(236, 72, 153, .12),
+                    transparent 55%
+                ),
+                #050509;
+            font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+        }
+
+        /* =========================================================
+           PREMIUM ATMOSPHERE
+        ========================================================= */
+
+        .scene {
+            position: fixed;
+            inset: 0;
+            z-index: -10;
+            pointer-events: none;
+            overflow: hidden;
+            perspective: 1200px;
+        }
+
+        .scene-grid {
+            position: absolute;
+            inset: -20%;
+            opacity: .38;
+            transform:
+                perspective(900px)
+                rotateX(58deg)
+                translateY(calc(var(--scroll) * -.08px));
+            transform-origin: center bottom;
+
+            background-image:
+                linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+
+            background-size: 55px 55px;
+
+            mask-image:
+                linear-gradient(
+                    to bottom,
+                    transparent 0%,
+                    black 20%,
+                    black 65%,
+                    transparent 100%
+                );
+        }
+
+        .scene-vignette {
+            position: absolute;
+            inset: 0;
+            background:
+                radial-gradient(
+                    circle at center,
+                    transparent 35%,
+                    rgba(0,0,0,.45) 100%
+                );
+        }
+
+        .orb {
+            position: absolute;
+            border-radius: 999px;
+            filter: blur(80px);
+            will-change: transform;
+            mix-blend-mode: screen;
+        }
+
+        .orb-1 {
+            width: 420px;
+            height: 420px;
+            left: -140px;
+            top: 8%;
+            background: rgba(79,70,229,.20);
+        }
+
+        .orb-2 {
+            width: 520px;
+            height: 520px;
+            right: -180px;
+            top: 12%;
+            background: rgba(168,85,247,.16);
+        }
+
+        .orb-3 {
+            width: 350px;
+            height: 350px;
+            left: 45%;
+            top: 65%;
+            background: rgba(236,72,153,.11);
+        }
+
+        /* Cursor spotlight */
+        .cursor-light {
+            position: fixed;
+            width: 420px;
+            height: 420px;
+            left: 0;
+            top: 0;
+            z-index: -1;
+            pointer-events: none;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            background:
+                radial-gradient(
+                    circle,
+                    rgba(129,140,248,.075),
+                    rgba(129,140,248,.025) 35%,
+                    transparent 70%
+                );
+            filter: blur(10px);
+            will-change: transform;
+        }
+
+        /* =========================================================
+           GLASS / DEPTH
+        ========================================================= */
+
+        .glass {
+            background:
+                linear-gradient(
+                    135deg,
+                    rgba(255,255,255,.075),
+                    rgba(255,255,255,.025)
+                );
+
+            border: 1px solid rgba(255,255,255,.09);
+
+            box-shadow:
+                0 35px 100px rgba(0,0,0,.30),
+                inset 0 1px 0 rgba(255,255,255,.06);
+
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+        }
+
+        .glass-premium {
+            background:
+                linear-gradient(
+                    135deg,
+                    rgba(255,255,255,.10),
+                    rgba(255,255,255,.035)
+                );
+
+            border: 1px solid rgba(255,255,255,.12);
+
+            box-shadow:
+                0 40px 120px rgba(0,0,0,.42),
+                0 0 0 1px rgba(255,255,255,.025),
+                inset 0 1px 0 rgba(255,255,255,.07);
+
+            backdrop-filter: blur(30px);
+            -webkit-backdrop-filter: blur(30px);
+        }
+
+        /* =========================================================
+           3D TILT
+        ========================================================= */
+
+        .tilt {
+            transform-style: preserve-3d;
+            will-change: transform;
+            transition:
+                transform .18s cubic-bezier(.2,.8,.2,1),
+                box-shadow .25s ease;
+        }
+
+        .tilt-inner {
+            transform: translateZ(24px);
+            transform-style: preserve-3d;
+        }
+
+        .tilt-glow {
+            position: absolute;
+            inset: 0;
+            border-radius: inherit;
+            pointer-events: none;
+            opacity: 0;
+            background:
+                radial-gradient(
+                    500px circle at var(--tilt-x, 50%) var(--tilt-y, 50%),
+                    rgba(129,140,248,.18),
+                    transparent 45%
+                );
+            transition: opacity .25s ease;
+        }
+
+        .tilt:hover .tilt-glow {
+            opacity: 1;
+        }
+
+        /* =========================================================
+           HERO
+        ========================================================= */
+
+        .hero {
+            position: relative;
+            transform-style: preserve-3d;
+            isolation: isolate;
+        }
+
+        .hero-content {
+            position: relative;
+            z-index: 5;
+            transform: translateZ(50px);
+        }
+
+        .hero-orb {
+            position: absolute;
+            border-radius: 999px;
+            pointer-events: none;
+            will-change: transform;
+        }
+
+        .hero-orb-a {
+            width: 280px;
+            height: 280px;
+            right: 6%;
+            top: 8%;
+            background:
+                radial-gradient(
+                    circle at 35% 35%,
+                    rgba(167,139,250,.28),
+                    rgba(124,58,237,.10),
+                    transparent 70%
+                );
+            filter: blur(10px);
+        }
+
+        .hero-orb-b {
+            width: 190px;
+            height: 190px;
+            right: 28%;
+            bottom: 4%;
+            background:
+                radial-gradient(
+                    circle,
+                    rgba(244,114,182,.18),
+                    transparent 70%
+                );
+            filter: blur(14px);
+        }
+
+        /* Floating depth particles */
+        .depth-particle {
+            position: absolute;
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: rgba(165,180,252,.55);
+            box-shadow: 0 0 20px rgba(129,140,248,.55);
+            pointer-events: none;
+            will-change: transform;
+        }
+
+        /* =========================================================
+           GRADIENT TEXT
+        ========================================================= */
+
+        .gradient-text {
+            background:
+                linear-gradient(
+                    110deg,
+                    #a5b4fc 0%,
+                    #c084fc 35%,
+                    #e879f9 65%,
+                    #f9a8d4 100%
+                );
+
+            background-size: 220% auto;
+
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+
+            animation: gradientMove 10s ease-in-out infinite;
+        }
+
+        @keyframes gradientMove {
+            0%, 100% {
+                background-position: 0% 50%;
+            }
+
+            50% {
+                background-position: 100% 50%;
+            }
+        }
+
+        /* =========================================================
+           PREMIUM BUTTON
+        ========================================================= */
+
+        .magnetic {
+            will-change: transform;
+        }
+
+        .premium-button {
+            position: relative;
+            overflow: hidden;
+
+            background:
+                linear-gradient(
+                    110deg,
+                    #4f46e5,
+                    #7c3aed,
+                    #9333ea,
+                    #6366f1
+                );
+
+            background-size: 240% 100%;
+
+            box-shadow:
+                0 15px 45px rgba(99,102,241,.22),
+                inset 0 1px 0 rgba(255,255,255,.20);
+
+            transition:
+                background-position .6s ease,
+                box-shadow .25s ease;
+        }
+
+        .premium-button::before {
+            content: "";
+            position: absolute;
+            inset: -100% 30%;
+            transform: rotate(20deg) translateX(-150%);
+            background: linear-gradient(
+                90deg,
+                transparent,
+                rgba(255,255,255,.22),
+                transparent
+            );
+            transition: transform .8s ease;
+        }
+
+        .premium-button:hover {
+            background-position: 100% 50%;
+            box-shadow:
+                0 20px 55px rgba(99,102,241,.35),
+                0 0 30px rgba(139,92,246,.15),
+                inset 0 1px 0 rgba(255,255,255,.25);
+        }
+
+        .premium-button:hover::before {
+            transform: rotate(20deg) translateX(500%);
+        }
+
+        /* =========================================================
+           INPUTS
+        ========================================================= */
+
+        .input-shell {
+            transition:
+                border-color .25s ease,
+                box-shadow .25s ease,
+                transform .25s ease,
+                background-color .25s ease;
+        }
+
+        .input-shell:focus-within {
+            transform: translateY(-2px);
+
+            background-color: rgba(255,255,255,.045);
+
+            border-color: rgba(129,140,248,.55);
+
+            box-shadow:
+                0 0 0 4px rgba(99,102,241,.08),
+                0 15px 40px rgba(99,102,241,.08);
+        }
+
+        /* =========================================================
+           EXPENSE ROWS
+        ========================================================= */
+
+        .expense-row {
+            position: relative;
+            overflow: hidden;
+
+            transition:
+                transform .3s cubic-bezier(.22,1,.36,1),
+                background-color .3s ease,
+                border-color .3s ease,
+                box-shadow .3s ease;
+        }
+
+        .expense-row::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+
+            background:
+                radial-gradient(
+                    400px circle at var(--row-x, 50%) var(--row-y, 50%),
+                    rgba(129,140,248,.10),
+                    transparent 55%
+                );
+
+            opacity: 0;
+            transition: opacity .3s ease;
+            pointer-events: none;
+        }
+
+        .expense-row:hover {
+            transform: translateY(-4px) scale(1.008);
+
+            background-color: rgba(255,255,255,.045);
+
+            border-color: rgba(129,140,248,.18);
+
+            box-shadow:
+                0 20px 45px rgba(0,0,0,.22),
+                0 0 30px rgba(99,102,241,.05);
+        }
+
+        .expense-row:hover::before {
+            opacity: 1;
+        }
+
+        /* =========================================================
+           SCROLL REVEAL
+        ========================================================= */
+
+        .reveal {
+            opacity: 0;
+            transform:
+                translate3d(0, 35px, 0)
+                scale(.985);
+
+            filter: blur(8px);
+
+            transition:
+                opacity .8s cubic-bezier(.22,1,.36,1),
+                transform .8s cubic-bezier(.22,1,.36,1),
+                filter .8s cubic-bezier(.22,1,.36,1);
+        }
+
+        .reveal.visible {
+            opacity: 1;
+            transform:
+                translate3d(0,0,0)
+                scale(1);
+
+            filter: blur(0);
+        }
+
+        /* =========================================================
+           SCROLL DEPTH ELEMENTS
+        ========================================================= */
+
+        [data-scroll-speed] {
+            will-change: transform;
+        }
+
+        /* =========================================================
+           REDUCED MOTION
+        ========================================================= */
+
+        @media (prefers-reduced-motion: reduce) {
+            html {
+                scroll-behavior: auto;
+            }
+
+            *,
+            *::before,
+            *::after {
+                animation-duration: .01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: .01ms !important;
+            }
+
+            .reveal {
+                opacity: 1;
+                transform: none;
+                filter: none;
+            }
+
+            .tilt {
+                transform: none !important;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .cursor-light {
+                display: none;
+            }
+
+            .scene-grid {
+                opacity: .22;
+            }
+
+            .orb {
+                filter: blur(60px);
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- =========================================================
+         INTERACTIVE ATMOSPHERE
+    ========================================================== -->
+
+    <div class="scene">
+
+        <div class="scene-grid"></div>
+
+        <div class="orb orb-1" data-depth="0.12"></div>
+        <div class="orb orb-2" data-depth="0.18"></div>
+        <div class="orb orb-3" data-depth="0.08"></div>
+
+        <div class="scene-vignette"></div>
+    </div>
+
+    <div class="cursor-light" id="cursorLight"></div>
+
+    <!-- =========================================================
+         PAGE
+    ========================================================== -->
+
+    <main class="relative mx-auto min-h-screen w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
+
+        <!-- HEADER -->
+
+        <header class="reveal mb-10 flex items-center justify-between gap-6">
+
+            <div class="magnetic flex items-center gap-3" data-magnetic-strength="8">
+
+                <div class="relative flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 shadow-lg shadow-indigo-500/25">
+
+                    <div class="absolute inset-[1px] rounded-2xl bg-slate-950/20"></div>
+
+                    <i
+                        data-lucide="wallet-cards"
+                        class="relative h-5 w-5 text-white">
+                    </i>
+
+                </div>
+
+                <div>
+                    <div class="text-sm font-medium text-slate-500">
+                        Personal finance
+                    </div>
+
+                    <h1 class="text-lg font-semibold tracking-tight text-white">
+                        Expense Tracker
+                    </h1>
+                </div>
+
+            </div>
+
+            <div class="hidden items-center gap-2 rounded-full border border-white/10 bg-white/[.04] px-3 py-1.5 text-xs font-medium text-slate-400 sm:flex">
+
+                <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,.9)]"></span>
+
+                Live overview
+
+            </div>
+
+        </header>
+
+
+        <!-- =====================================================
+             HERO
+        ====================================================== -->
+
+        <section
+            class="hero reveal glass-premium relative mb-10 overflow-hidden rounded-[2rem] px-6 py-12 sm:px-10 sm:py-16 lg:px-14"
+            data-tilt
+            data-tilt-strength="2.5"
+        >
+
+            <div class="tilt-glow"></div>
+
+            <!-- Decorative depth layers -->
+
+            <div
+                class="hero-orb hero-orb-a"
+                data-depth="0.18">
+            </div>
+
+            <div
+                class="hero-orb hero-orb-b"
+                data-depth="0.28">
+            </div>
+
+            <div
+                class="depth-particle"
+                style="left:18%;top:28%;"
+                data-depth="0.45">
+            </div>
+
+            <div
+                class="depth-particle"
+                style="left:42%;top:17%;width:3px;height:3px;"
+                data-depth="0.7">
+            </div>
+
+            <div
+                class="depth-particle"
+                style="right:18%;top:32%;width:4px;height:4px;"
+                data-depth="0.35">
+            </div>
+
+            <div
+                class="depth-particle"
+                style="right:30%;bottom:20%;width:3px;height:3px;"
+                data-depth="0.65">
+            </div>
+
+            <!-- Hero content -->
+
+            <div class="hero-content max-w-3xl">
+
+                <div class="mb-5 inline-flex items-center gap-2 rounded-full border border-indigo-400/20 bg-indigo-400/[.07] px-3 py-1.5 text-xs font-semibold uppercase tracking-[.16em] text-indigo-200">
+
+                    <span class="h-1.5 w-1.5 rounded-full bg-indigo-400 shadow-[0_0_10px_rgba(129,140,248,.8)]"></span>
+
+                    Financial snapshot
+
+                </div>
+
+                <h2 class="text-4xl font-bold tracking-[-.05em] text-white sm:text-5xl lg:text-6xl">
+
+                    Know where your
+                    <span class="gradient-text">
+                        money goes.
+                    </span>
+
+                </h2>
+
+                <p class="mt-5 max-w-2xl text-base leading-7 text-slate-400 sm:text-lg">
+
+                    Add expenses, keep your spending organized, and maintain a clear view of your financial activity.
+
+                </p>
+
+            </div>
+
+            <!-- Floating glass decoration -->
+
+            <div
+                class="absolute right-8 top-8 hidden rounded-2xl border border-white/10 bg-white/[.04] p-3 shadow-2xl backdrop-blur-xl lg:block"
+                data-depth="0.55"
+            >
+
+                <div class="flex items-center gap-3">
+
+                    <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-500/10">
+
+                        <i
+                            data-lucide="trending-up"
+                            class="h-4 w-4 text-indigo-300">
+                        </i>
+
+                    </div>
+
+                    <div>
+
+                        <div class="text-[10px] uppercase tracking-wider text-slate-600">
+                            Spending
+                        </div>
+
+                        <div class="text-sm font-semibold text-slate-200">
+                            Organized
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- =====================================================
+             DASHBOARD
+        ====================================================== -->
+
+        <section class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(360px,440px)]">
+
+
+            <!-- EXPENSE LIST -->
+
+            <div
+                class="reveal glass rounded-[1.75rem] p-5 sm:p-7"
+                data-tilt
+                data-tilt-strength="1.5"
+            >
+
+                <div class="tilt-glow"></div>
+
+                <div class="relative z-10">
+
+                    <div class="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+
+                        <div>
+
+                            <div class="mb-2 flex items-center gap-2">
+
+                                <div class="flex h-8 w-8 items-center justify-center rounded-xl bg-white/[.07]">
+
+                                    <i
+                                        data-lucide="receipt"
+                                        class="h-4 w-4 text-indigo-300">
+                                    </i>
+
+                                </div>
+
+                                <span class="text-xs font-semibold uppercase tracking-[.16em] text-slate-500">
+                                    Activity
+                                </span>
+
+                            </div>
+
+                            <h2 class="text-2xl font-semibold tracking-tight text-white">
+                                My Expenses
+                            </h2>
+
+                        </div>
+
+                        <div class="magnetic rounded-2xl border border-white/10 bg-black/10 px-4 py-3" data-magnetic-strength="4">
+
+                            <div class="text-[11px] font-semibold uppercase tracking-[.14em] text-slate-500">
+                                Total spend
+                            </div>
+
+                            <div class="mt-1 text-xl font-bold tracking-tight text-white">
+                                ₹{{total}}
+                            </div>
+
+                        </div>
+
+                    </div>
+
+
+                    <div class="space-y-3">
+
+                        {% for expense in expenses %}
+
+                        <div
+                            class="expense-row group rounded-2xl border border-white/[.07] bg-white/[.025] p-4 sm:p-5"
+                            data-row-glow
+                        >
+
+                            <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+
+                                <div class="flex min-w-0 items-center gap-4">
+
+                                    <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-indigo-400/10 bg-gradient-to-br from-indigo-500/15 to-purple-500/10">
+
+                                        <i
+                                            data-lucide="credit-card"
+                                            class="h-5 w-5 text-indigo-300">
+                                        </i>
+
+                                    </div>
+
+                                    <div class="min-w-0">
+
+                                        <div class="truncate font-semibold text-white">
+                                            {{ expense[1] }}
+                                        </div>
+
+                                        <div class="mt-1 flex flex-wrap items-center gap-2 text-sm">
+
+                                            <span class="font-medium text-slate-300">
+                                                ₹{{ expense[2] }}
+                                            </span>
+
+                                            <span class="h-1 w-1 rounded-full bg-slate-600"></span>
+
+                                            <span class="rounded-full border border-white/10 bg-white/[.04] px-2 py-0.5 text-xs text-slate-400">
+                                                {{ expense[3] }}
+                                            </span>
+
+                                        </div>
+
+                                    </div>
+
+                                </div>
+
+
+                                <div class="flex items-center gap-2 sm:opacity-60 sm:transition-opacity sm:group-hover:opacity-100">
+
+                                    <a
+                                        href="/edit/{{expense[0]}}"
+                                        class="magnetic inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[.04] px-3 py-2 text-xs font-semibold text-slate-300 transition hover:border-indigo-400/30 hover:bg-indigo-400/10 hover:text-indigo-200"
+                                        data-magnetic-strength="4"
+                                    >
+
+                                        <i data-lucide="pencil" class="h-3.5 w-3.5"></i>
+
+                                        Edit
+
+                                    </a>
+
+
+                                    <a
+                                        href="/delete/{{expense[0]}}"
+                                        class="magnetic inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[.04] px-3 py-2 text-xs font-semibold text-slate-400 transition hover:border-rose-400/30 hover:bg-rose-400/10 hover:text-rose-300"
+                                        data-magnetic-strength="4"
+                                    >
+
+                                        <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>
+
+                                        Delete
+
+                                    </a>
+
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                        {% endfor %}
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <!-- ADD EXPENSE -->
+
+            <aside class="reveal lg:sticky lg:top-8 lg:self-start">
+
+                <div
+                    class="glass-premium rounded-[1.75rem] p-6 sm:p-7"
+                    data-tilt
+                    data-tilt-strength="2"
+                >
+
+                    <div class="tilt-glow"></div>
+
+                    <div class="relative z-10">
+
+                        <div class="mb-7">
+
+                            <div class="mb-4 flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500/20 to-purple-500/20 ring-1 ring-white/10">
+
+                                <i
+                                    data-lucide="plus"
+                                    class="h-5 w-5 text-indigo-200">
+                                </i>
+
+                            </div>
+
+                            <h2 class="text-2xl font-semibold tracking-tight text-white">
+                                Add an expense
+                            </h2>
+
+                            <p class="mt-2 text-sm leading-6 text-slate-400">
+                                Record a transaction and keep your spending history up to date.
+                            </p>
+
+                        </div>
+
+
+                        <form method="POST" class="space-y-5">
+
+                            <div>
+
+                                <label
+                                    for="expense-title"
+                                    class="mb-2 block text-sm font-medium text-slate-300"
+                                >
+                                    Expense Name
+                                </label>
+
+                                <div class="input-shell flex items-center rounded-2xl border border-white/10 bg-black/10 px-4">
+
+                                    <i
+                                        data-lucide="text-cursor-input"
+                                        class="mr-3 h-4 w-4 shrink-0 text-slate-500">
+                                    </i>
+
+                                    <input
+                                        id="expense-title"
+                                        type="text"
+                                        name="title"
+                                        required
+                                        autocomplete="off"
+                                        placeholder="e.g. Coffee"
+                                        class="w-full bg-transparent py-3.5 text-sm text-white outline-none placeholder:text-slate-600"
+                                    >
+
+                                </div>
+
+                            </div>
+
+
+                            <div>
+
+                                <label
+                                    for="expense-amount"
+                                    class="mb-2 block text-sm font-medium text-slate-300"
+                                >
+                                    Amount
+                                </label>
+
+                                <div class="input-shell flex items-center rounded-2xl border border-white/10 bg-black/10 px-4">
+
+                                    <span class="mr-2 text-sm font-semibold text-slate-500">
+                                        ₹
+                                    </span>
+
+                                    <input
+                                        id="expense-amount"
+                                        type="number"
+                                        name="amount"
+                                        step="0.01"
+                                        required
+                                        inputmode="decimal"
+                                        placeholder="0.00"
+                                        class="w-full bg-transparent py-3.5 text-sm text-white outline-none placeholder:text-slate-600"
+                                    >
+
+                                </div>
+
+                            </div>
+
+
+                            <div>
+
+                                <label
+                                    for="expense-category"
+                                    class="mb-2 block text-sm font-medium text-slate-300"
+                                >
+                                    Category
+                                </label>
+
+                                <div class="input-shell relative rounded-2xl border border-white/10 bg-black/10">
+
+                                    <i
+                                        data-lucide="layers-3"
+                                        class="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500">
+                                    </i>
+
+                                    <select
+                                        id="expense-category"
+                                        name="category"
+                                        class="w-full appearance-none rounded-2xl bg-transparent py-3.5 pl-11 pr-10 text-sm text-white outline-none"
+                                    >
+
+                                        <option value="Food" class="bg-slate-900">
+                                            Food
+                                        </option>
+
+                                        <option value="Travel" class="bg-slate-900">
+                                            Travel
+                                        </option>
+
+                                        <option value="Shopping" class="bg-slate-900">
+                                            Shopping
+                                        </option>
+
+                                        <option value="Entertainment" class="bg-slate-900">
+                                            Entertainment
+                                        </option>
+
+                                        <option value="Other" class="bg-slate-900">
+                                            Other
+                                        </option>
+
+                                    </select>
+
+                                    <i
+                                        data-lucide="chevron-down"
+                                        class="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500">
+                                    </i>
+
+                                </div>
+
+                            </div>
+
+
+                            <button
+                                type="submit"
+                                class="premium-button magnetic group flex w-full items-center justify-center gap-2 rounded-2xl px-5 py-3.5 text-sm font-semibold text-white focus:outline-none focus:ring-2 focus:ring-indigo-400/40"
+                                data-magnetic-strength="5"
+                            >
+
+                                <span class="relative z-10">
+                                    Add Expense
+                                </span>
+
+                                <i
+                                    data-lucide="arrow-up-right"
+                                    class="relative z-10 h-4 w-4 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5">
+                                </i>
+
+                            </button>
+
+                        </form>
+
+
+                        <div class="mt-6 flex items-center gap-3 border-t border-white/[.07] pt-5">
+
+                            <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-400/10">
+
+                                <i
+                                    data-lucide="shield-check"
+                                    class="h-4 w-4 text-emerald-300">
+                                </i>
+
+                            </div>
+
+                            <p class="text-xs leading-5 text-slate-500">
+                                Keep your records organized with a simple, focused workflow.
+                            </p>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </aside>
+
+        </section>
+
+
+        <footer class="reveal mt-10 border-t border-white/[.06] py-6 text-center text-xs text-slate-600">
+            Expense Tracker
+        </footer>
+
+    </main>
+
+
+    <!-- =========================================================
+         INTERACTION ENGINE
+    ========================================================== -->
+
+    <script>
+
+        lucide.createIcons();
+
+        const reduceMotion =
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        const finePointer =
+            window.matchMedia('(pointer: fine)').matches;
+
+
+        /* =========================================================
+           1. SCROLL REVEAL
+        ========================================================== */
+
+        if (!reduceMotion) {
+
+            const revealObserver = new IntersectionObserver(
+                (entries, observer) => {
+
+                    entries.forEach(entry => {
+
+                        if (entry.isIntersecting) {
+
+                            entry.target.classList.add('visible');
+
+                            observer.unobserve(entry.target);
+
+                        }
+
+                    });
+
+                },
+                {
+                    threshold: 0.12,
+                    rootMargin: '0px 0px -50px 0px'
+                }
+            );
+
+            document
+                .querySelectorAll('.reveal')
+                .forEach(element => revealObserver.observe(element));
+
+        } else {
+
+            document
+                .querySelectorAll('.reveal')
+                .forEach(element => element.classList.add('visible'));
+
+        }
+
+
+        /* =========================================================
+           2. GLOBAL CURSOR SPOTLIGHT
+        ========================================================== */
+
+        if (!reduceMotion && finePointer) {
+
+            const cursorLight =
+                document.getElementById('cursorLight');
+
+            let mouseX = window.innerWidth / 2;
+            let mouseY = window.innerHeight / 2;
+
+            let lightX = mouseX;
+            let lightY = mouseY;
+
+            window.addEventListener(
+                'pointermove',
+                event => {
+
+                    mouseX = event.clientX;
+                    mouseY = event.clientY;
+
+                },
+                { passive: true }
+            );
+
+            function animateCursorLight() {
+
+                lightX += (mouseX - lightX) * 0.12;
+                lightY += (mouseY - lightY) * 0.12;
+
+                cursorLight.style.transform =
+                    `translate3d(${lightX}px, ${lightY}px, 0) translate(-50%, -50%)`;
+
+                requestAnimationFrame(animateCursorLight);
+            }
+
+            animateCursorLight();
+        }
+
+
+        /* =========================================================
+           3. MULTI-LAYER MOUSE PARALLAX
+        ========================================================== */
+
+        if (!reduceMotion && finePointer) {
+
+            const depthElements =
+                document.querySelectorAll('[data-depth]');
+
+            let targetX = 0;
+            let targetY = 0;
+
+            let currentX = 0;
+            let currentY = 0;
+
+            window.addEventListener(
+                'pointermove',
+                event => {
+
+                    targetX =
+                        (event.clientX / window.innerWidth - .5);
+
+                    targetY =
+                        (event.clientY / window.innerHeight - .5);
+
+                },
+                { passive: true }
+            );
+
+            function animateDepth() {
+
+                currentX +=
+                    (targetX - currentX) * .055;
+
+                currentY +=
+                    (targetY - currentY) * .055;
+
+                depthElements.forEach(element => {
+
+                    const depth =
+                        Number(element.dataset.depth) || .1;
+
+                    const x =
+                        currentX * depth * 110;
+
+                    const y =
+                        currentY * depth * 110;
+
+                    element.style.transform =
+                        `translate3d(${x}px, ${y}px, 0)`;
+
+                });
+
+                requestAnimationFrame(animateDepth);
+            }
+
+            animateDepth();
+        }
+
+
+        /* =========================================================
+           4. PREMIUM 3D TILT
+        ========================================================== */
+
+        if (!reduceMotion && finePointer) {
+
+            document
+                .querySelectorAll('[data-tilt]')
+                .forEach(card => {
+
+                    const strength =
+                        Number(card.dataset.tiltStrength) || 2;
+
+                    let targetRX = 0;
+                    let targetRY = 0;
+
+                    let currentRX = 0;
+                    let currentRY = 0;
+
+                    function animateTilt() {
+
+                        currentRX +=
+                            (targetRX - currentRX) * .12;
+
+                        currentRY +=
+                            (targetRY - currentRY) * .12;
+
+                        card.style.transform =
+                            `perspective(1200px)
+                             rotateX(${currentRX}deg)
+                             rotateY(${currentRY}deg)
+                             translateZ(0)`;
+
+                        requestAnimationFrame(animateTilt);
+                    }
+
+                    card.addEventListener(
+                        'pointermove',
+                        event => {
+
+                            const rect =
+                                card.getBoundingClientRect();
+
+                            const x =
+                                (event.clientX - rect.left) /
+                                rect.width;
+
+                            const y =
+                                (event.clientY - rect.top) /
+                                rect.height;
+
+                            targetRY =
+                                (x - .5) * strength;
+
+                            targetRX =
+                                (y - .5) * -strength;
+
+                            card.style.setProperty(
+                                '--tilt-x',
+                                `${x * 100}%`
+                            );
+
+                            card.style.setProperty(
+                                '--tilt-y',
+                                `${y * 100}%`
+                            );
+
+                        },
+                        { passive: true }
+                    );
+
+                    card.addEventListener(
+                        'pointerleave',
+                        () => {
+
+                            targetRX = 0;
+                            targetRY = 0;
+
+                        }
+                    );
+
+                    animateTilt();
+
+                });
+
+        }
+
+
+        /* =========================================================
+           5. MAGNETIC INTERACTIONS
+        ========================================================== */
+
+        if (!reduceMotion && finePointer) {
+
+            document
+                .querySelectorAll('.magnetic')
+                .forEach(element => {
+
+                    const strength =
+                        Number(element.dataset.magneticStrength) || 5;
+
+                    let tx = 0;
+                    let ty = 0;
+
+                    let cx = 0;
+                    let cy = 0;
+
+                    function animateMagnetic() {
+
+                        cx += (tx - cx) * .16;
+                        cy += (ty - cy) * .16;
+
+                        element.style.transform =
+                            `translate3d(${cx}px, ${cy}px, 0)`;
+
+                        requestAnimationFrame(animateMagnetic);
+                    }
+
+                    element.addEventListener(
+                        'pointermove',
+                        event => {
+
+                            const rect =
+                                element.getBoundingClientRect();
+
+                            const x =
+                                event.clientX -
+                                (rect.left + rect.width / 2);
+
+                            const y =
+                                event.clientY -
+                                (rect.top + rect.height / 2);
+
+                            tx =
+                                Math.max(
+                                    -strength,
+                                    Math.min(strength, x / 4)
+                                );
+
+                            ty =
+                                Math.max(
+                                    -strength,
+                                    Math.min(strength, y / 4)
+                                );
+
+                        },
+                        { passive: true }
+                    );
+
+                    element.addEventListener(
+                        'pointerleave',
+                        () => {
+
+                            tx = 0;
+                            ty = 0;
+
+                        }
+                    );
+
+                    animateMagnetic();
+
+                });
+
+        }
+
+
+        /* =========================================================
+           6. ROW-SPECIFIC LIGHT TRACKING
+        ========================================================== */
+
+        if (!reduceMotion && finePointer) {
+
+            document
+                .querySelectorAll('[data-row-glow]')
+                .forEach(row => {
+
+                    row.addEventListener(
+                        'pointermove',
+                        event => {
+
+                            const rect =
+                                row.getBoundingClientRect();
+
+                            const x =
+                                ((event.clientX - rect.left) /
+                                rect.width) * 100;
+
+                            const y =
+                                ((event.clientY - rect.top) /
+                                rect.height) * 100;
+
+                            row.style.setProperty(
+                                '--row-x',
+                                `${x}%`
+                            );
+
+                            row.style.setProperty(
+                                '--row-y',
+                                `${y}%`
+                            );
+
+                        },
+                        { passive: true }
+                    );
+
+                });
+
+        }
+
+
+        /* =========================================================
+           7. SCROLL-LINKED PARALLAX
+        ========================================================== */
+
+        if (!reduceMotion) {
+
+            let scrollTarget = window.scrollY;
+            let scrollCurrent = window.scrollY;
+
+            window.addEventListener(
+                'scroll',
+                () => {
+
+                    scrollTarget = window.scrollY;
+
+                },
+                { passive: true }
+            );
+
+            function animateScrollParallax() {
+
+                scrollCurrent +=
+                    (scrollTarget - scrollCurrent) * .08;
+
+                document.documentElement.style.setProperty(
+                    '--scroll',
+                    scrollCurrent
+                );
+
+                document
+                    .querySelectorAll('[data-scroll-speed]')
+                    .forEach(element => {
+
+                        const speed =
+                            Number(element.dataset.scrollSpeed) || .1;
+
+                        element.style.transform =
+                            `translate3d(
+                                0,
+                                ${scrollCurrent * speed}px,
+                                0
+                            )`;
+
+                    });
+
+                requestAnimationFrame(
+                    animateScrollParallax
+                );
+            }
+
+            animateScrollParallax();
+
+        }
+
+
+        /* =========================================================
+           8. HERO 3D RESPONSE
+        ========================================================== */
+
+        if (!reduceMotion && finePointer) {
+
+            const hero =
+                document.querySelector('.hero');
+
+            if (hero) {
+
+                hero.addEventListener(
+                    'pointermove',
+                    event => {
+
+                        const rect =
+                            hero.getBoundingClientRect();
+
+                        const x =
+                            (event.clientX - rect.left) /
+                            rect.width - .5;
+
+                        const y =
+                            (event.clientY - rect.top) /
+                            rect.height - .5;
+
+                        hero.style.setProperty(
+                            '--hero-x',
+                            `${x * 12}px`
+                        );
+
+                        hero.style.setProperty(
+                            '--hero-y',
+                            `${y * 12}px`
+                        );
+
+                    },
+                    { passive: true }
+                );
+
+            }
+
+        }
+
+
+        /* =========================================================
+           9. SMART MOBILE BEHAVIOR
+        ========================================================== */
+
+        let lastWidth = window.innerWidth;
+
+        window.addEventListener(
+            'resize',
+            () => {
+
+                const widthChanged =
+                    Math.abs(window.innerWidth - lastWidth) > 100;
+
+                if (widthChanged) {
+
+                    lastWidth =
+                        window.innerWidth;
+
+                    document
+                        .querySelectorAll('[data-tilt]')
+                        .forEach(element => {
+
+                            element.style.transform =
+                                '';
+
+                        });
+
+                }
+
+            },
+            { passive: true }
+        );
+
+    </script>
+
+</body>
+</html>
